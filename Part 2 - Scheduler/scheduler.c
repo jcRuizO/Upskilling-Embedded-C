@@ -16,23 +16,9 @@ long milliseconds( void )
 /*The function should initialize the hscheduler structure with the values passed as parameters, 
 the number of tasks to use, the tick value use a base time, the address of the array of task TCBs,
 and the amount of time the scheduler should run. */
-void HIL_SCHEDULER_InitScheduler( SCHEDULER_HandleTypeDef *hscheduler, uint8_t numTasks, uint32_t tickValue, Task_TypeDef *taskArr, uint32_t runTime)
+void HIL_SCHEDULER_InitScheduler( SCHEDULER_HandleTypeDef *hscheduler )
 {
-    hscheduler->tasks   = numTasks;
-    hscheduler->tick    = tickValue;
-    hscheduler->taskPtr = taskArr;
-    hscheduler->timeout = runTime;
-    hscheduler->tasksCount = 0;
-
-    for (uint8_t i = 0; i < numTasks; i++)
-    {
-        hscheduler->taskPtr[i].period   = 0;
-        hscheduler->taskPtr[i].elapsed  = 0;
-        hscheduler->taskPtr[i].initFunc = NULL;
-        hscheduler->taskPtr[i].taskFunc = NULL;
-
-    }
-    
+    hscheduler->tasksCount  = 0;
 }
 
 /*The function will set the task TCB with the following parameters, the address of the function 
@@ -43,8 +29,9 @@ the tick value and always be multiple. The function shall return a Task ID which
 if the operation was a success, otherwise, it will return zero.*/
 uint8_t HIL_SCHEDULER_RegisterTask( SCHEDULER_HandleTypeDef *hscheduler, void (*initPtr)(void), void (*taskPtr)(void), uint32_t period )
 {
-    
-    if (hscheduler->tasksCount < hscheduler->tasks)
+    uint8_t id = 0;
+
+    if (hscheduler->tasks != 0 && hscheduler->tasksCount < hscheduler->tasks)
     {
         if (period >= hscheduler->tick && (period % hscheduler->tick) == 0)
         {
@@ -53,6 +40,9 @@ uint8_t HIL_SCHEDULER_RegisterTask( SCHEDULER_HandleTypeDef *hscheduler, void (*
             hscheduler->taskPtr[hscheduler->tasksCount].initFunc = initPtr;
             hscheduler->taskPtr[hscheduler->tasksCount].taskFunc = taskPtr;
             hscheduler->taskPtr[hscheduler->tasksCount].enable = 0;
+
+            hscheduler->tasksCount++;
+            id = hscheduler->tasksCount;
         }
         else
         {
@@ -63,10 +53,8 @@ uint8_t HIL_SCHEDULER_RegisterTask( SCHEDULER_HandleTypeDef *hscheduler, void (*
     {
         return 0;
     }
-    
-    hscheduler->tasksCount++;
 
-    return hscheduler->tasksCount;
+    return id;
 }
 
 /*By default after registering a task this will start running within the scheduler, this function can prevent it from being dispatched. 
@@ -149,12 +137,8 @@ void HIL_SCHEDULER_StartScheduler( SCHEDULER_HandleTypeDef *hscheduler )
 {
     for (uint8_t i = 0; i < hscheduler->tasksCount; i++)
     {
-        if (hscheduler->taskPtr[i].enable)
-        {
-            hscheduler->taskPtr[i].initFunc();
-            hscheduler->taskPtr[i].elapsed = 0;
-        }
-        
+        hscheduler->taskPtr[i].initFunc();
+        hscheduler->taskPtr[i].elapsed = 0;
     }
 
     /*get the milliseconds for the first time*/
@@ -166,80 +150,23 @@ void HIL_SCHEDULER_StartScheduler( SCHEDULER_HandleTypeDef *hscheduler )
         if (( milliseconds() - tickstart ) >= hscheduler->tick)
         {
             tickstart = milliseconds();
-        }
-
-        for (uint8_t i = 0; i < hscheduler->tasksCount; i++)
-        {
-            hscheduler->taskPtr[i].elapsed += hscheduler->tick;
-
-            if (hscheduler->taskPtr[i].elapsed >= hscheduler->taskPtr[i].period)
-            {
-                hscheduler->taskPtr[i].taskFunc();
-                hscheduler->taskPtr[i].elapsed = 0;
-            }
-            
-
-        }
-
-        if ((milliseconds() - startTime) >= hscheduler->timeout)
-        {
-            printf("Scheduler timeout\n");
-            break;
-        }
-        
-    }
-
-}
-
-
-
-void HIL_SCHEDULER_StartScheduler(SCHEDULER_HandleTypeDef *hscheduler)
-{
-    // Ejecutar las funciones de inicialización de las tareas habilitadas
-    for (uint8_t i = 0; i < hscheduler->tasksCount; i++)
-    {
-        if (hscheduler->taskPtr[i].enable)
-        {
-            hscheduler->taskPtr[i].initFunc();
-            hscheduler->taskPtr[i].elapsed = 0;
-        }
-    }
-
-    /* Obtener el tiempo inicial en milisegundos */
-    long tickstart = milliseconds();
-    long startTime = tickstart;
-
-    while (1)
-    {
-        /* Solo ejecutar tareas cuando haya pasado un tick */
-        if ((milliseconds() - tickstart) >= hscheduler->tick)
-        {
-            tickstart = milliseconds();
 
             for (uint8_t i = 0; i < hscheduler->tasksCount; i++)
             {
-                if (hscheduler->taskPtr[i].enable)
+                hscheduler->taskPtr[i].elapsed += hscheduler->tick;
+
+                if (hscheduler->taskPtr[i].elapsed >= hscheduler->taskPtr[i].period)
                 {
-                    hscheduler->taskPtr[i].elapsed += hscheduler->tick;
-
-                    if (hscheduler->taskPtr[i].elapsed >= hscheduler->taskPtr[i].period)
-                    {
-                        if (hscheduler->taskPtr[i].taskFunc != NULL)
-                        {
-                            hscheduler->taskPtr[i].taskFunc();
-                        }
-
-                        hscheduler->taskPtr[i].elapsed = 0;
-                    }
+                    hscheduler->taskPtr[i].taskFunc();
+                    hscheduler->taskPtr[i].elapsed = 0;
                 }
             }
         }
 
-        /* Verificar timeout */
         if ((milliseconds() - startTime) >= hscheduler->timeout)
         {
             printf("Scheduler timeout\n");
             break;
-        }
+        }  
     }
 }

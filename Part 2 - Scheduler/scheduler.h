@@ -25,7 +25,7 @@ typedef struct _scheduler
     //Add more elements if required
 }SCHEDULER_HandleTypeDef;
 
-void HIL_SCHEDULER_InitScheduler( SCHEDULER_HandleTypeDef *hscheduler, uint8_t numTasks, uint32_t tickValue, Task_TypeDef *taskArr, uint32_t runTime);
+void HIL_SCHEDULER_InitScheduler( SCHEDULER_HandleTypeDef *hscheduler);
 uint8_t HIL_SCHEDULER_RegisterTask( SCHEDULER_HandleTypeDef *hscheduler, void (*initPtr)(void), void (*taskPtr)(void), uint32_t period );
 uint8_t HIL_SCHEDULER_StopTask( SCHEDULER_HandleTypeDef *hscheduler, uint8_t task );
 uint8_t HIL_SCHEDULER_StartTask( SCHEDULER_HandleTypeDef *hscheduler, uint8_t task );

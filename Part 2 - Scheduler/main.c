@@ -18,7 +18,11 @@ int main( void )
     unsigned char TaskID2;
     
     /*init the scheduler with two tasks and a tick time of 100ms and run for 10 seconds only*/
-    HIL_SCHEDULER_InitScheduler( &Sche,  TASKS_N, TICK_VAL,  tasks, 10000);
+    Sche.tick = TICK_VAL;
+    Sche.tasks = TASKS_N;
+    Sche.timeout = 10000;
+    Sche.taskPtr = tasks;
+    HIL_SCHEDULER_InitScheduler( &Sche );
     
     /*register two task with thier corresponding init fucntions and their periodicyt, 100ms and 500ms*/
     TaskID1 = HIL_SCHEDULER_RegisterTask( &Sche, Init_500ms, Task_500ms, 500 );
